@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shop POS</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b4f8a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="A point-of-sale billing app for a small Indian retail and wholesale shop selling tobacco, cigarettes, chips and namkeen. The shopkeeper taps items to build a bill, switches between retail and wholesale prices, takes cash, UPI (with a payment QR) or udhaar (credit), keeps a customer khata ledger, records purchases from and payments to traders (suppliers), and sees daily sales. Bills can be printed in English, Hindi or Gujarati on 58mm or 80mm thermal printers and sent to customers on WhatsApp or SMS, with a full end-of-day sales report. Clean white layout with deep blue header and red accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Noto+Sans:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Gujarati:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ebf0);--mut:light-dark(#5b6170,#9aa1b0);--line:light-dark(#dde1e8,#2a303b);--soft:light-dark(#f3f5f8,#171b22);--pr:light-dark(#0b4f8a,#6fb0ee);--prk:light-dark(#fff,#08121c);--ac:light-dark(#c1121f,#ff6b73);--hd:light-dark(#0b4f8a,#0b2a47)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-height:44px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--pr);outline-offset:1px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--soft);border-radius:8px;min-height:44px;padding:8px 14px;font-weight:600}
+button.p{background:var(--pr);color:var(--prk);border-color:var(--pr)}
+button.d{color:var(--ac)}
+button:disabled{opacity:.45;cursor:default}
+label{display:block;font-size:14px;color:var(--mut)}
+.mut{color:var(--mut);font-size:14px}
+.low{color:var(--ac);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button.on{background:var(--pr);color:var(--prk)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block}@page{margin:0}#printArea .rc{border:0;border-radius:0;max-width:none;width:58mm;padding:1mm 2mm;font-size:11px}#printArea .rc.w48{width:80mm}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--hd);color:#fff}
+.hin{max-width:1240px;margin:auto;padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:end;justify-content:space-between}
+header h1{font-size:26px;font-weight:700}
+header .sub{opacity:.8;font-size:14px}
+nav{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:auto;padding:10px 16px 0}
+nav button{background:transparent;border:0;color:#fff;opacity:.75;border-radius:8px 8px 0 0;flex:none}
+nav button.on{background:var(--bg);color:var(--ink);opacity:1}
+@media(max-width:620px){nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:10px 6px 0;overflow:visible}nav button{padding:8px 2px;font-size:13px;min-width:0}}
+main{max-width:1240px;margin:auto;padding:16px 16px 110px}
+</style>
+<header>
+  <div class="hin"><div><h1 id="hName">Shop POS</h1><div class="sub" id="hSub">Billing · Udhaar · Traders · UPI</div></div><div class="sub" id="hDate"></div></div>
+  <nav id="tabs">
+    <button data-tab="bill" class="on">Bill</button>
+    <button data-tab="items">Items</button>
+    <button data-tab="khata">Udhaar</button>
+    <button data-tab="traders">Traders</button>
+    <button data-tab="sales">Sales</button>
+    <button data-tab="set">Settings</button>
+  </nav>
+</header>
+
+<main>
+<style>
+.billgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+@media(max-width:900px){.billgrid{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;gap:10px;flex-wrap:wrap}
+.bar input{flex:1 1 220px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0}
+.chips button{flex:none;border-radius:999px;min-height:38px;padding:6px 14px;font-weight:400}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px;font-weight:400}
+.tile:active{background:var(--soft)}
+.tile b{font-size:15px;line-height:1.25}
+.tile .pr{font-size:20px;font-weight:700;color:var(--pr)}
+.cart{border:1px solid var(--line);border-radius:14px;padding:16px;position:sticky;top:12px;background:var(--soft)}
+.cart h2{font-size:22px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
+.ln{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px}
+.ln .top{display:flex;justify-content:space-between;gap:8px}
+.ln .ctl{display:grid;grid-template-columns:72px 120px minmax(0,1fr);gap:6px;align-items:center}
+.ln select,.ln input{min-height:40px;padding:6px 8px}
+.qty{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.qty button{min-height:40px;padding:0;border:0;border-radius:0;background:transparent;font-size:18px}
+.qty input{border:0;border-radius:0;text-align:center;padding:4px}
+.x{min-height:32px;padding:0 10px;background:transparent;border:0;color:var(--ac);font-size:20px}
+.tot{border-top:2px solid var(--ink);margin-top:6px;padding-top:10px;display:flex;justify-content:space-between;font-size:26px;font-weight:700}
+.empty{padding:24px 0;text-align:center;color:var(--mut)}
+.paybar{display:none}
+@media(max-width:900px){.cart{position:static}.paybar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));gap:10px;align-items:center;justify-content:space-between;z-index:5}.paybar b{font-size:22px}}
+</style>
+<section id="v-bill">
+  <div class="billgrid">
+    <div>
+      <div class="bar">
+        <input id="q" placeholder="Search item or scan barcode, then Enter" autocomplete="off">
+        <div class="seg" id="modeSeg"><button data-m="R" class="on">Retail</button><button data-m="W">Wholesale</button></div>
+      </div>
+      <div class="chips" id="cats"></div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+    <aside class="cart" id="cartBox">
+      <h2>Current bill <span class="mut" id="modeTag">Retail</span></h2>
+      <div id="lines"></div>
+      <div class="tot"><span>Total</span><span id="tot">₹0</span></div>
+      <div class="row" style="margin-top:12px"><button id="clear" class="d">Clear</button><button id="charge" class="p" style="flex:1">Charge</button></div>
+    </aside>
+  </div>
+  <div class="paybar"><div><div class="mut" id="pbCount">0 items</div><b id="pbTot">₹0</b></div><button class="p" id="pbCharge">Charge</button></div>
+</section>
+
+<style>
+.vh{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.vh h2{font-size:30px}
+.cards{display:grid;gap:10px}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.card h3{font-size:17px}
+.card .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:end}
+@media(max-width:560px){.card:has(.acts){grid-template-columns:minmax(0,1fr)}.card .acts{justify-content:start}.card .acts button{flex:1}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.stat{background:var(--soft);border-radius:12px;padding:14px}
+.stat b{display:block;font-size:26px;line-height:1.2}
+.stat.big{background:var(--pr);color:var(--prk)}
+.stat.big .mut{color:inherit;opacity:.85}
+.panel{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;display:grid;gap:12px}
+.panel h3{font-size:20px}
+.note{background:var(--soft);border-left:4px solid var(--ac);padding:10px 12px;border-radius:6px;font-size:14px}
+</style>
+<section id="v-items" hidden>
+  <div class="vh"><h2>Items</h2><button class="p" id="addItem">Add item</button></div>
+  <input id="iq" placeholder="Search items">
+  <p class="mut" id="sampleNote"></p>
+  <div class="cards" id="itemList"></div>
+</section>
+
+<section id="v-khata" hidden>
+  <div class="vh"><h2>Udhaar (customer khata)</h2><button class="p" id="addCust">Add customer</button></div>
+  <div class="stats"><div class="stat big"><span class="mut">Total outstanding</span><b id="kTotal">₹0</b></div><div class="stat"><span class="mut">Customers with dues</span><b id="kCount">0</b></div></div>
+  <input id="kq" placeholder="Search customers" style="margin-bottom:12px">
+  <div class="cards" id="custList"></div>
+</section>
+
+<section id="v-traders" hidden>
+  <div class="vh"><h2>Payments to traders</h2><button class="p" id="addTr">Add trader</button></div>
+  <div class="stats"><div class="stat big"><span class="mut">You owe traders</span><b id="tTotal">₹0</b></div><div class="stat"><span class="mut">Paid today</span><b id="tToday">₹0</b></div></div>
+  <input id="tq" placeholder="Search traders" style="margin-bottom:12px">
+  <div class="cards" id="trList"></div>
+</section>
+
+<section id="v-sales" hidden>
+  <div class="vh"><h2>Sales</h2><div class="row"><input type="date" id="sDate" style="width:auto"><button class="p" id="eod">End of day report</button></div></div>
+  <div class="stats" id="sStats"></div>
+  <div class="cards" id="billList"></div>
+</section>
+
+<section id="v-set" hidden>
+  <div class="vh"><h2>Settings</h2></div>
+  <div class="panel" id="appPanel">
+    <h3>Install as an app</h3>
+    <p class="mut" style="margin:0" id="appMsg">Open the app from its web address in Chrome, then tap Install. It gets its own icon and works without internet.</p>
+    <div class="row"><button class="p" id="installBtn" hidden>Install app on this device</button></div>
+  </div>
+  <div class="panel">
+    <h3>Shop details (printed on bill)</h3>
+    <div class="grid2">
+      <div><label for="sName">Shop name</label><input id="sName"></div>
+      <div><label for="sPhone">Phone</label><input id="sPhone"></div>
+      <div><label for="sAddr">Address</label><input id="sAddr"></div>
+      <div><label for="sGst">GSTIN (optional)</label><input id="sGst"></div>
+    </div>
+    <div><label for="sFoot">Bill footer</label><input id="sFoot"></div>
+  </div>
+  <div class="panel">
+    <h3>Bill language</h3>
+    <div><label for="sLang">Default bill language</label><select id="sLang"><option value="en">English</option><option value="hi">हिन्दी (Hindi)</option><option value="gu">ગુજરાતી (Gujarati)</option></select></div>
+  </div>
+  <div class="panel">
+    <h3>UPI / Google Pay</h3>
+    <p class="mut" style="margin:0">Find your UPI ID in Google Pay: tap your photo at the top, your UPI ID is shown under your name (looks like <b>name@okaxis</b>). A shop GPay for Business or PhonePe Business ID works too.</p>
+    <div class="grid2">
+      <div><label for="sUpi">UPI ID</label><input id="sUpi" autocomplete="off" autocapitalize="none" placeholder="yourname@okaxis"></div>
+      <div><label for="sUpiName">Name shown to the customer</label><input id="sUpiName" placeholder="Shop name"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="sUpiShow"> Show a payment QR with the exact amount at checkout when UPI is chosen</label>
+    <div><label for="sUpiPrint">Print payment QR on bills</label><select id="sUpiPrint"><option value="never">Never</option><option value="due">Only when udhaar is due</option><option value="always">Every bill</option></select></div>
+    <div class="row"><span class="mut" id="upiState">Not set</span></div>
+    <div id="upiTest"></div>
+    <p class="note" style="margin:0">The app can't see your bank, so it never marks a payment as received by itself. Check that the money arrived in GPay, then tap Save. Automatic confirmation needs a payment gateway account (Razorpay, PhonePe Business, Paytm for Business) and a small server.</p>
+  </div>
+  <div class="panel">
+    <h3>WhatsApp</h3>
+    <div class="grid2">
+      <div><label for="sWa">Shop WhatsApp number (printed on bills)</label><input id="sWa" inputmode="tel" placeholder="10-digit mobile number"></div>
+      <div><label for="sOwner">Owner WhatsApp (gets day-end report)</label><input id="sOwner" inputmode="tel" placeholder="10-digit mobile number"></div>
+      <div><label for="sCc">Country code</label><input id="sCc" inputmode="numeric" placeholder="91"></div>
+    </div>
+    <div><label for="sWaGreet">Message before every bill</label><textarea id="sWaGreet" rows="2" placeholder="Namaste! Here is your bill from {shop}."></textarea></div>
+    <div><label for="sWaRemind">Udhaar reminder message</label><textarea id="sWaRemind" rows="3"></textarea><span class="mut">You can use {name}, {due}, {shop} and {upi}.</span></div>
+    <label class="chk"><input type="checkbox" id="sWaAuto"> Open WhatsApp straight after saving a bill when a phone number is entered</label>
+    <div><label>Check the link</label><div class="share" id="waTest"></div></div>
+    <p class="note" style="margin:0">Messages go out from the WhatsApp (or WhatsApp Business) already on this phone. WhatsApp opens with the bill typed in and you tap Send. Sending with no tap at all needs Meta's paid WhatsApp Business API and a server.</p>
+  </div>
+  <div class="panel">
+    <h3>OneDrive: save every bill</h3>
+    <p class="mut" style="margin:0">Each bill is saved as a PDF in your OneDrive like this:<br><b>ASHOK TRADERS › 2026-12-18 › Ravi - Bill 12.pdf</b><br>Bills without a name are saved as "Walk-in - Bill 13". The day-end report can be saved into the same day folder.</p>
+    <div class="grid2">
+      <div><label for="sOdFolder">Main folder name</label><input id="sOdFolder" placeholder="ASHOK TRADERS"></div>
+      <div><label for="sOdCid">Application (client) ID</label><input id="sOdCid" autocomplete="off" autocapitalize="none" placeholder="from step 2 below"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="sOdOn"> Save every new bill to OneDrive automatically</label>
+    <div class="row"><button class="p" id="odIn">Sign in to OneDrive</button><button id="odSyncBtn">Upload waiting bills</button><button id="odOld">Upload old bills too</button><button id="odOut" class="d">Sign out</button></div>
+    <div class="mut" id="odState">Off</div>
+    <details><summary><b>One-time setup (about 15 minutes)</b></summary>
+      <ol style="padding-left:20px;margin:8px 0 0;display:grid;gap:8px">
+        <li><b>Put the app online (free).</b> Microsoft sign-in only works from a web address, not a file on the phone. Make a free GitHub account, create a repository, upload shop-pos.html renamed to <b>index.html</b>, then turn on Settings › Pages. You get an address like https://yourname.github.io/pos/. Open the app from that address from now on, and restore your backup there once.</li>
+        <li><b>Register the app with Microsoft.</b> Sign in at entra.microsoft.com with the same Microsoft account as your OneDrive. Go to App registrations › New registration. Name: Shop POS. Account types: "Any organizational directory and personal Microsoft accounts". Redirect URI: choose <b>Single-page application (SPA)</b> and paste your app address: <b id="odUrl">(your app web address)</b>. Tap Register and copy the <b>Application (client) ID</b>. Microsoft may ask you to set up a free Azure account first.</li>
+        <li><b>Connect.</b> Paste the ID above, tick "Save every new bill", tap Sign in to OneDrive and accept. The ASHOK TRADERS folder is created with the first bill.</li>
+      </ol>
+    </details>
+    <p class="note" style="margin:0">If the internet is down, bills stay on the phone and upload by themselves when it's back. The app only asks Microsoft for access to your files, and only this phone holds the sign-in.</p>
+  </div>
+  <div class="panel">
+    <h3>Thermal printer</h3>
+    <div class="note" id="sandNote" hidden>Printing is blocked inside the Claude preview. Open the downloaded <b>shop-pos.html</b> file in Chrome on the shop phone, tablet or PC to print.</div>
+    <div class="grid2">
+      <div><label for="sW">Paper width</label><select id="sW"><option value="32">58 mm (2 inch)</option><option value="48">80 mm (3 inch)</option></select></div>
+      <div><label for="sPm">Print using</label><select id="sPm"><option value="browser">Browser print (printer installed on PC)</option><option value="bt">Bluetooth printer (Android / laptop Chrome)</option><option value="usb">USB / serial printer (Chrome on PC)</option></select></div>
+    </div>
+    <div class="row"><button id="connect">Connect printer</button><button id="testPrint" class="p">Test print</button><span class="mut" id="pStatus">Not connected</span></div>
+    <p class="mut" style="margin:0">Bluetooth and USB send ESC/POS commands straight to the printer, which most cheap 58mm and 80mm thermal printers understand. English bills print as fast text; Hindi and Gujarati bills print as an image, so they take a few seconds longer. Browser print works with any printer that has a Windows or Mac driver.</p>
+  </div>
+  <div class="panel">
+    <h3>Backup and restore</h3>
+    <p class="mut" style="margin:0">All data lives on this device only. Copy a backup every day and keep it in WhatsApp or email.</p>
+    <div class="row"><button id="bkCopy" class="p">Copy backup</button><button id="bkDl">Download backup file</button></div>
+    <textarea id="bkText" rows="4" placeholder="Paste a backup here to restore"></textarea>
+    <div class="row"><button id="bkLoad">Restore from pasted backup</button><button id="reset" class="d">Erase all and start fresh</button></div>
+  </div>
+</section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal[hidden]{display:none}
+.sheet{background:var(--bg);border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:20px;display:grid;gap:12px}
+.sheet h3{font-size:24px}
+.sheet .big{font-size:36px;font-weight:700;color:var(--pr)}
+.sheet .seg{width:100%}.sheet .seg button{flex:1}
+.sheet.wide{max-width:680px}
+.rc{background:#fff;color:#000;font:13px/1.4 "Noto Sans","Noto Sans Devanagari","Noto Sans Gujarati",system-ui,sans-serif;padding:12px 14px;border:1px dashed #999;border-radius:8px;max-width:330px;width:100%;margin:0 auto}
+.rc.w48{max-width:450px}.rc .c{text-align:center}.rc .b{font-weight:700}.rc .g{font-size:1.3em}.rc .i{padding-left:14px}
+.rc .lr{display:flex;justify-content:space-between;gap:10px}.rc .lr span:last-child{flex:none;text-align:right}
+.rc hr{border:0;border-top:1px dashed #000;margin:6px 0}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:8px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+a.btn.wa{background:#128c3e;border-color:#128c3e;color:#fff}
+.share{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chk{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:44px}.chk input{width:22px;min-height:22px;height:22px;flex:none}
+.qrbox{background:#fff;color:#000;border-radius:12px;padding:12px;text-align:center;display:grid;gap:4px;justify-items:center}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;max-width:90vw;z-index:30;font-size:15px}
+#toast[hidden]{display:none}
+</style>
+<div class="modal" id="modal" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast" hidden></div>
+<div id="printArea"></div>
+
+<script>
+/* qrcode-generator 1.4.4, MIT License, (c) Kazuhiko Arase */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,(function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1}))},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(t,r){var e=n("友");if(2!=e.length||38726!=(e[0]<<8|e[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}((function(){return qrcode}));
+</script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round((+n||0)*100)/100;
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const inr=n=>(n<0?'-':'')+'₹'+Math.abs(r2(n)).toLocaleString('en-IN',{maximumFractionDigits:2});
+const m2=n=>(n<0?'-':'')+'₹'+Math.abs(r2(n)).toFixed(2);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dfmt=t=>{const d=new Date(t);return d.toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})};
+const tfmt=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+const inClaude=!!self.claude;
+const K='kiranaPOS.v1';
+const FONT='"Noto Sans","Noto Sans Devanagari","Noto Sans Gujarati",system-ui,sans-serif';
+
+/* ---------- languages ---------- */
+const LANGS=[['en','English'],['hi','हिन्दी'],['gu','ગુજરાતી']];
+const T={
+en:{tp:'Payments to traders',tpc:'Paid to traders (cash)',owe:'Total owed to traders',Bank:'Bank',Cheque:'Cheque',scan:'Scan & pay with any UPI app',upiId:'UPI ID',bill:'Bill',retail:'Retail',wholesale:'Wholesale',customer:'Customer',phone:'Phone',items:'items',subtotal:'Subtotal',discount:'Discount',total:'TOTAL',paid:'Paid',change:'Change returned',khata:'Added to khata',prev:'Previous due',due:'Total due now',pc:'pc',box:'box',Cash:'Cash',UPI:'UPI',Udhaar:'Udhaar',thanks:'Thank you, visit again!',report:'End of day report',sales:'Total sales',nb:'Number of bills',avg:'Average bill',rs:'Retail sales',ws:'Wholesale sales',disc:'Discount given',pays:'Money received',cs:'Cash sales',us:'UPI sales',ug:'Udhaar given',kc:'Khata collected (cash)',ku:'Khata collected (UPI)',oc:'Opening cash',drawer:'Cash in drawer',upiT:'Total UPI received',sold:'Items sold',cat:'Sales by category',low:'Low stock',dues:'Customer dues',out:'Total outstanding',list:'Bill list',none:'None',printed:'Printed'},
+hi:{tp:'व्यापारियों को भुगतान',tpc:'व्यापारियों को नकद भुगतान',owe:'व्यापारियों का कुल बकाया',Bank:'बैंक',Cheque:'चेक',scan:'किसी भी UPI ऐप से स्कैन करके भुगतान करें',upiId:'UPI ID',bill:'बिल',retail:'खुदरा',wholesale:'थोक',customer:'ग्राहक',phone:'फ़ोन',items:'आइटम',subtotal:'उप-योग',discount:'छूट',total:'कुल',paid:'भुगतान',change:'वापसी',khata:'उधार खाते में',prev:'पिछला बकाया',due:'कुल बकाया',pc:'पीस',box:'डिब्बा',Cash:'नकद',UPI:'UPI',Udhaar:'उधार',thanks:'धन्यवाद, फिर पधारें!',report:'दिन का हिसाब',sales:'कुल बिक्री',nb:'बिलों की संख्या',avg:'औसत बिल',rs:'खुदरा बिक्री',ws:'थोक बिक्री',disc:'दी गई छूट',pays:'प्राप्त रकम',cs:'नकद बिक्री',us:'UPI बिक्री',ug:'उधार दिया',kc:'उधार वसूली (नकद)',ku:'उधार वसूली (UPI)',oc:'शुरुआती नकद',drawer:'गल्ले में नकद',upiT:'कुल UPI प्राप्त',sold:'बिका माल',cat:'श्रेणी अनुसार बिक्री',low:'कम स्टॉक',dues:'ग्राहकों का बकाया',out:'कुल बकाया',list:'बिल सूची',none:'कोई नहीं',printed:'छपा'},
+gu:{tp:'વેપારીઓને ચુકવણી',tpc:'વેપારીઓને રોકડ ચુકવણી',owe:'વેપારીઓનું કુલ બાકી',Bank:'બેંક',Cheque:'ચેક',scan:'કોઈપણ UPI એપથી સ્કેન કરી ચૂકવો',upiId:'UPI ID',bill:'બિલ',retail:'છૂટક',wholesale:'જથ્થાબંધ',customer:'ગ્રાહક',phone:'ફોન',items:'વસ્તુ',subtotal:'પેટા સરવાળો',discount:'વળતર',total:'કુલ',paid:'ચૂકવેલ',change:'પરત',khata:'ઉધાર ખાતે',prev:'અગાઉનું બાકી',due:'કુલ બાકી',pc:'નંગ',box:'બોક્સ',Cash:'રોકડ',UPI:'UPI',Udhaar:'ઉધાર',thanks:'આભાર, ફરી પધારજો!',report:'દિવસનો હિસાબ',sales:'કુલ વેચાણ',nb:'બિલની સંખ્યા',avg:'સરેરાશ બિલ',rs:'છૂટક વેચાણ',ws:'જથ્થાબંધ વેચાણ',disc:'આપેલ વળતર',pays:'મળેલ રકમ',cs:'રોકડ વેચાણ',us:'UPI વેચાણ',ug:'ઉધાર આપ્યું',kc:'ઉધાર વસૂલી (રોકડ)',ku:'ઉધાર વસૂલી (UPI)',oc:'શરૂઆતની રોકડ',drawer:'ગલ્લામાં રોકડ',upiT:'કુલ UPI મળ્યું',sold:'વેચાયેલ માલ',cat:'શ્રેણી મુજબ વેચાણ',low:'ઓછો સ્ટોક',dues:'ગ્રાહકોનું બાકી',out:'કુલ બાકી',list:'બિલ યાદી',none:'કોઈ નહીં',printed:'છાપ્યું'}
+};
+const langSeg=(id,cur)=>`<div class="seg" id="${id}">${LANGS.map(([k,n])=>`<button data-l="${k}" class="${k===cur?'on':''}">${n}</button>`).join('')}</div>`;
+function onSeg(id,fn){$('#'+id).onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.l??b.dataset.p)}}
+
+/* ---------- data ---------- */
+function sample(){
+  const it=(n,cat,code,rp,wp,pack)=>({id:uid(),n,cat,code,rp,wp,pack,bp:0});
+  return {shop:{name:'Ashok Traders',addr:'Main Bazaar, Sadar',phone:'98XXXXXX10',gst:'',foot:'Thank you, visit again!',w:32,pm:'browser',lang:'en',cc:'91',owner:''},
+  items:[
+    it('Vimal Pan Masala ₹5','Tobacco','101',5,4.4,50),
+    it('Rajnigandha Pan Masala ₹10','Tobacco','102',10,9,30),
+    it('Baba 120 Zarda','Tobacco','103',60,54,10),
+    it('Gold Flake Kings 10s','Cigarettes','201',170,160,10),
+    it('Classic Milds 10s','Cigarettes','202',190,178,10),
+    it('Navy Cut 10s','Cigarettes','203',120,112,10),
+    it("Lay's Classic Salted ₹10",'Chips','301',10,8.6,30),
+    it('Kurkure Masala Munch ₹10','Chips','302',10,8.5,30),
+    it('Bingo Mad Angles ₹10','Chips','303',10,8.5,30),
+    it('Uncle Chipps ₹20','Chips','304',20,17.2,20),
+    it("Haldiram's Aloo Bhujia 200g",'Namkeen','401',55,48,24),
+    it('Pulse Candy','Other','501',1,0.8,150)
+  ],
+  custs:[{id:'c1',n:'Ramesh Pan Bhandar',ph:'98XXXXXX21',bal:1250},{id:'c2',n:'Gupta General Store',ph:'',bal:0}],
+  ledger:[],bills:[],no:1,open:{},sample:true,traders:[{id:'t1',n:'Patel Distributors',ph:'',upi:'',bal:8500}],tledger:[]};
+}
+let S=null;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!Array.isArray(S.items))S=sample();
+function fix(){S.traders=S.traders||[];S.tledger=S.tledger||[];S.ledger=S.ledger||[];S.bills=S.bills||[];S.custs=S.custs||[];S.open=S.open||{};S.shop=Object.assign({lang:'en',cc:'91',owner:'',w:32,pm:'browser',upi:'',upiName:'',upiShow:true,upiPrint:'due',wa:'',waAuto:false,waGreet:'Namaste! Here is your bill from {shop}.',waRemind:'Namaste {name}, your pending balance at {shop} is {due}. You can pay by UPI to {upi}. Thank you!',odOn:false,odCid:'',odFolder:'ASHOK TRADERS',odSince:0},S.shop||{})}
+fix();
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Could not save on this device')}}
+
+let tab='bill',mode='R',cart=[],cat='All';
+const hot=self.claude?.hot;
+
+/* ---------- helpers ---------- */
+let tT;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,3200)}
+function openM(html,wide){const sh=$('#sheet');sh.className='sheet'+(wide?' wide':'');sh.innerHTML=html;$('#modal').hidden=false;sh.scrollTop=0}
+function closeM(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeM()});
+function ask(msg,ok,fn){openM(`<h3>Are you sure?</h3><p>${esc(msg)}</p><div class="row"><button data-close>Cancel</button><button class="p d" id="askOk" style="flex:1">${esc(ok)}</button></div>`);$('#askOk').onclick=()=>{closeM();fn()}}
+const byId=id=>S.items.find(i=>i.id===id);
+const cust=id=>S.custs.find(c=>c.id===id);
+const qtyTxt=(p,pack,t=T.en)=>pack>1&&p>=pack?`${Math.floor(p/pack)} ${t.box}`+(p%pack?` + ${r2(p%pack)} ${t.pc}`:''):`${r2(p)} ${t.pc}`;
+function rateOf(it,u,m){const pc=m==='W'?it.wp:it.rp;return u==='box'?(m==='W'&&it.bp?it.bp:r2(pc*it.pack)):pc}
+const pcs=l=>l.u==='box'?l.q*(l.pack||1):l.q;
+const sub=()=>r2(cart.reduce((a,l)=>a+l.q*l.r,0));
+function normPh(p){let d=String(p||'').replace(/\D/g,'');if(!d)return'';const cc=String(S.shop.cc||'91').replace(/\D/g,'');if(d.length===11&&d[0]==='0')d=d.slice(1);if(d.length===10&&cc)d=cc+d;return d}
+
+const validUpi=v=>/^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/.test(String(v||'').trim());
+function upiLink(amt,note){const s=S.shop;if(!validUpi(s.upi))return '';let u='upi://pay?pa='+s.upi.trim()+'&pn='+encodeURIComponent(s.upiName||s.name||'Shop')+'&cu=INR';if(amt>0)u+='&am='+r2(amt).toFixed(2);if(note)u+='&tn='+encodeURIComponent(note);return u}
+function qrCanvas(text,px){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),sc=Math.max(2,Math.floor(px/(n+8))),sz=(n+8)*sc,cv=document.createElement('canvas');cv.width=cv.height=sz;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,sz,sz);x.fillStyle='#000';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))x.fillRect((c+4)*sc,(r+4)*sc,sc,sc);return cv}
+const qrImg=(text,px)=>`<img alt="UPI payment QR code" src="${qrCanvas(text,px*2).toDataURL()}" style="width:${px}px;max-width:100%;image-rendering:pixelated;display:block;margin:0 auto">`;
+const fill=(tpl,o)=>String(tpl||'').replace(/\{(\w+)\}/g,(m,k)=>o[k]??m);
+
+/* ---------- tabs ---------- */
+function show(t){tab=t;$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$$('main>section').forEach(s=>s.hidden=s.id!=='v-'+t);render()}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.tab)});
+function render(){header();if(tab==='bill'){renderTiles();renderCart()}if(tab==='items')renderItems();if(tab==='khata')renderKhata();if(tab==='traders')renderTraders();if(tab==='sales')renderSales();if(tab==='set')renderSet()}
+function header(){$('#hName').textContent=S.shop.name||'Shop POS';$('#hDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
+
+/* ---------- billing ---------- */
+function renderTiles(){
+  const cats=['All',...new Set(S.items.map(i=>i.cat).filter(Boolean))];
+  $('#cats').innerHTML=cats.map(c=>`<button class="${c===cat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  const q=$('#q').value.trim().toLowerCase();
+  const list=S.items.filter(i=>(cat==='All'||i.cat===cat)&&(!q||i.n.toLowerCase().includes(q)||String(i.code||'').toLowerCase()===q)).sort((a,b)=>a.n.localeCompare(b.n));
+  $('#tiles').innerHTML=list.map(i=>{const box=i.pack>1&&mode==='W';return `<button class="tile" data-id="${esc(i.id)}"><b>${esc(i.n)}</b><span class="pr">${inr(box?rateOf(i,'box','W'):rateOf(i,'pc',mode))}<span class="mut"> /${box?'box of '+i.pack:'pc'}</span></span><span class="mut">${esc(i.cat||'')}</span></button>`}).join('')||'<p class="empty">No items found. Add them in Items.</p>';
+}
+$('#cats').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cat=b.dataset.c;renderTiles()}});
+$('#tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)addItem(b.dataset.id)});
+$('#q').addEventListener('input',renderTiles);
+$('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=e.target.value.trim().toLowerCase();if(!v)return;const m=S.items.find(i=>String(i.code||'').toLowerCase()===v)||(()=>{const l=S.items.filter(i=>i.n.toLowerCase().includes(v));return l.length===1?l[0]:null})();if(m){addItem(m.id);e.target.value='';renderTiles()}else toast('No single match. Tap the item instead.')});
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;$$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));cart.forEach(l=>{const it=byId(l.id);if(it&&!l.m)l.r=rateOf(it,l.u,mode)});renderTiles();renderCart()});
+
+function addItem(id){const it=byId(id);if(!it)return;const u=mode==='W'&&it.pack>1?'box':'pc';const l=cart.find(x=>x.id===id&&x.u===u);if(l)l.q++;else cart.push({id,n:it.n,u,q:1,r:rateOf(it,u,mode),pack:it.pack,m:false});renderCart()}
+function renderCart(){
+  $('#modeTag').textContent=mode==='W'?'Wholesale':'Retail';
+  $('#lines').innerHTML=cart.length?cart.map((l,i)=>{return `<div class="ln" data-i="${i}"><div class="top"><b>${esc(l.n)}</b><button class="x" data-a="del" aria-label="Remove">×</button></div><div class="ctl">
+    <select data-f="u" aria-label="Unit"><option value="pc"${l.u==='pc'?' selected':''}>pc</option>${l.pack>1?'<option value="box"'+(l.u==='box'?' selected':'')+'>box</option>':''}</select>
+    <div class="qty"><button data-a="dec" aria-label="Less">−</button><input data-f="q" inputmode="decimal" value="${l.q}" aria-label="Quantity"><button data-a="inc" aria-label="More">+</button></div>
+    <div class="row" style="gap:6px;flex-wrap:nowrap"><span class="mut">@</span><input data-f="r" inputmode="decimal" value="${l.r}" aria-label="Rate"></div></div>
+    <div class="top mut"><span>${l.u==='box'?l.pack+' pcs per box':''}</span><b style="color:var(--ink)">${inr(l.q*l.r)}</b></div></div>`}).join(''):'<p class="empty">Tap an item to add it to the bill</p>';
+  const t=sub();$('#tot').textContent=inr(t);$('#pbTot').textContent=inr(t);
+  $('#pbCount').textContent=cart.length+' item'+(cart.length===1?'':'s');
+  $('#charge').textContent='Charge '+inr(t);
+  $('#charge').disabled=$('#pbCharge').disabled=$('#clear').disabled=!cart.length;
+}
+$('#lines').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.closest('.ln').dataset.i,l=cart[i];if(b.dataset.a==='del')cart.splice(i,1);if(b.dataset.a==='inc')l.q=r2(l.q+1);if(b.dataset.a==='dec'){l.q=r2(l.q-1);if(l.q<=0)cart.splice(i,1)}renderCart()});
+$('#lines').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest('.ln').dataset.i,l=cart[i];const it=byId(l.id);
+  if(f==='q'){l.q=Math.max(0,num(e.target.value));if(!l.q)cart.splice(i,1)}
+  if(f==='r'){l.r=Math.max(0,num(e.target.value));l.m=true}
+  if(f==='u'){l.u=e.target.value;l.m=false;if(it)l.r=rateOf(it,l.u,mode)}
+  renderCart()});
+$('#clear').onclick=()=>ask('Remove all items from this bill?','Clear bill',()=>{cart=[];renderCart()});
+$('#charge').onclick=$('#pbCharge').onclick=checkout;
+
+function checkout(){
+  if(!cart.length)return;
+  const st=sub();let pay='Cash',lang=S.shop.lang||'en';
+  openM(`<h3>Charge</h3>
+  <div class="row" style="justify-content:space-between"><span class="mut">Subtotal (${cart.length} items, ${mode==='W'?'wholesale':'retail'})</span><b>${inr(st)}</b></div>
+  <div><label for="cDisc">Discount ₹</label><input id="cDisc" inputmode="decimal" placeholder="0"></div>
+  <div class="row" style="justify-content:space-between;align-items:baseline"><span>Total</span><span class="big" id="cTot">${inr(st)}</span></div>
+  <div class="seg" id="cPay"><button class="on" data-p="Cash">Cash</button><button data-p="UPI">UPI</button><button data-p="Udhaar">Udhaar</button></div>
+  <div><label for="cPaid">Amount received ₹</label><input id="cPaid" inputmode="decimal" value="${st}"></div>
+  <div id="cInfo" class="mut"></div>
+  <div id="cQr"></div>
+  <div><label>Bill language</label>${langSeg('cLang',lang)}</div>
+  <div><label for="cCust">Khata customer (needed for udhaar)</label><select id="cCust"><option value="">None, walk-in</option>${S.custs.map(c=>`<option value="${esc(c.id)}">${esc(c.n)}${c.bal?' (due '+inr(c.bal)+')':''}</option>`).join('')}</select></div>
+  <div class="grid2"><div><label for="cName">Customer name (optional)</label><input id="cName" autocomplete="off"></div><div><label for="cPh">Phone (optional)</label><input id="cPh" inputmode="tel" autocomplete="off"></div></div>
+  <div class="row"><button data-close>Back</button><button id="cSave">Save bill</button><button id="cPrint" class="p" style="flex:1">Save &amp; print</button></div>`);
+  const tot=()=>Math.max(0,r2(st-num($('#cDisc').value)));
+  const info=()=>{const t=tot(),p=num($('#cPaid').value);$('#cTot').textContent=inr(t);$('#cInfo').innerHTML=p>t?`Return change: <b style="color:var(--ink)">${inr(p-t)}</b>`:p<t?`<span class="low">${inr(t-p)} goes on the customer's khata</span>`:'Fully paid';
+    const q=$('#cQr');if(pay!=='UPI'){q.innerHTML='';return}
+    if(!validUpi(S.shop.upi)){q.innerHTML='<p class="mut" style="margin:0">Add your UPI ID in Settings to show a payment QR here.</p>';return}
+    if(!S.shop.upiShow){q.innerHTML='';return}
+    const a=Math.min(p,t)||t;q.innerHTML=`<div class="qrbox">${qrImg(upiLink(a,'Bill #'+S.no),190)}<b>${inr(a)} to ${esc(S.shop.upi)}</b><span style="font-size:14px">Customer scans with GPay, PhonePe or Paytm. Check the money arrived, then save.</span></div>`};
+  $('#cDisc').oninput=()=>{if(pay!=='Udhaar')$('#cPaid').value=tot();info()};
+  $('#cPaid').oninput=info;
+  onSeg('cPay',p=>{pay=p;$('#cPaid').value=p==='Udhaar'?0:tot();info()});
+  onSeg('cLang',l=>{lang=l});
+  $('#cCust').onchange=e=>{const c=cust(e.target.value);if(c){$('#cName').value=c.n;$('#cPh').value=c.ph||''}};
+  const go=pr=>{
+    const t=tot(),p=num($('#cPaid').value),due=r2(Math.max(0,t-p));
+    let cid=$('#cCust').value;const nm=$('#cName').value.trim(),ph=$('#cPh').value.trim();
+    if(due>0&&!cid){if(!nm){toast('Udhaar needs a customer: pick one or type a name');return}const ex=S.custs.find(c=>c.n.toLowerCase()===nm.toLowerCase());if(ex)cid=ex.id;else{const c={id:uid(),n:nm,ph,bal:0};S.custs.push(c);cid=c.id}}
+    const c=cid?cust(cid):null;if(c&&ph&&!c.ph)c.ph=ph;
+    const prev=c?r2(c.bal):0;
+    const b={no:S.no++,t:Date.now(),mode,lang,lines:cart.map(l=>({id:l.id,n:l.n,u:l.u,q:l.q,r:l.r,pack:l.pack})),sub:st,disc:r2(st-t),total:t,pay:due>0&&p===0?'Udhaar':pay==='Udhaar'?'Cash':pay,paid:r2(Math.min(p,t)),change:r2(Math.max(0,p-t)),due,cid:cid||'',cname:nm||(c?c.n:''),cph:ph||(c?.ph||''),prev,newbal:r2(prev+due)};
+    if(c&&due>0){c.bal=b.newbal;S.ledger.push({id:uid(),cid,t:b.t,type:'bill',amt:due,no:b.no,note:'Bill #'+b.no})}
+    S.shop.lang=lang;S.bills.unshift(b);S.sample=false;save();cart=[];renderTiles();renderCart();
+    if(pr)printBill(b);
+    afterSave(b);
+    if(S.shop.odOn)odBill(b,true).then(ok=>{if(!ok)toast('Bill kept on this phone. It will go to OneDrive when signed in and online.')});
+  };
+  $('#cSave').onclick=()=>go(false);$('#cPrint').onclick=()=>go(true);info();
+}
+
+/* ---------- bill share / view ---------- */
+function shareLinks(el,text,ph){
+  const n=normPh(ph),e=encodeURIComponent(text);
+  el.innerHTML=`<a class="btn wa" href="https://wa.me/${n}?text=${e}" target="_blank" rel="noopener">WhatsApp${n?'':' (pick contact)'}</a>`+(n?`<a class="btn" href="sms:+${n}?body=${e}">Text message</a><span class="mut">to +${esc(n)}</span>`:'');
+}
+function billPanel(b,title){
+  let lang=b.lang||'en';
+  openM(`<h3>${esc(title)}</h3>${langSeg('vLang',lang)}<div id="vPrev"></div>
+  <div class="grid2"><div><label for="vPh">Customer phone</label><input id="vPh" inputmode="tel" value="${esc(b.cph||'')}" placeholder="Type to send bill"></div><div><label>Send bill</label><div class="share" id="vShare"></div></div></div>
+  <div class="row"><button data-close>Done</button><button class="p" id="vPrint" style="flex:1">Print</button></div>`,true);
+  const msg=R=>{const g=fill(S.shop.waGreet,{shop:S.shop.name,name:b.cname||'',total:m2(b.total)}).trim(),u=validUpi(S.shop.upi)&&(b.cid?b.newbal:b.due)>0?'\n\nPay by UPI: '+S.shop.upi:'';return (g?g+'\n\n':'')+rowsShare(R)+u};
+  const draw=()=>{const R=billRows(b,lang);$('#vPrev').innerHTML=rowsHTML(R);shareLinks($('#vShare'),msg(R),$('#vPh').value);
+    if(canImg){const k=document.createElement('button');k.textContent='Share as image';k.onclick=async()=>{try{const cv=await drawRows(billRows(b,lang));const bl=await new Promise(r=>cv.toBlob(r,'image/png'));await navigator.share({files:[new File([bl],'bill-'+b.no+'.png',{type:'image/png'})],text:'Bill #'+b.no})}catch(e){if(e.name!=='AbortError')toast('Could not share the image')}};$('#vShare').appendChild(k)}};
+  onSeg('vLang',l=>{lang=l;draw()});
+  $('#vPh').oninput=draw;
+  $('#vPh').onchange=()=>{b.cph=$('#vPh').value.trim();const c=b.cid&&cust(b.cid);if(c&&b.cph&&!c.ph)c.ph=b.cph;save()};
+  $('#vPrint').onclick=()=>printRows(billRows(b,lang));
+  if(S.shop.odOn){const k=document.createElement('button');k.textContent=b.od?'Saved in OneDrive ✓ (save again)':'Save to OneDrive';k.onclick=async()=>{k.disabled=true;await odBill(b,false);k.disabled=false;k.textContent=b.od?'Saved in OneDrive ✓ (save again)':'Save to OneDrive'};$('#vPrint').before(k)}
+  draw();
+}
+let canImg=false;try{canImg=!inClaude&&!!navigator.canShare&&navigator.canShare({files:[new File(['x'],'t.png',{type:'image/png'})]})}catch(e){}
+const afterSave=b=>{billPanel(b,'Bill #'+b.no+' saved · '+inr(b.total));if(S.shop.waAuto&&normPh(b.cph))$('#vShare a.wa')?.click()};
+
+/* ---------- items ---------- */
+function renderItems(){
+  const q=$('#iq').value.trim().toLowerCase();
+  $('#sampleNote').textContent=S.sample?'These are sample items with example prices. Edit them or erase all in Settings.':'';
+  const list=S.items.filter(i=>!q||i.n.toLowerCase().includes(q)||String(i.code||'').includes(q)).sort((a,b)=>String(a.cat).localeCompare(b.cat)||a.n.localeCompare(b.n));
+  $('#itemList').innerHTML=list.map(i=>`<div class="card"><div><h3>${esc(i.n)}</h3><div class="mut">${esc(i.cat)}${i.code?' · code '+esc(i.code):''} · Retail ${inr(i.rp)} · Wholesale ${inr(i.wp)}${i.pack>1?' · '+i.pack+'/box ('+inr(rateOf(i,'box','W'))+')':''}</div></div><div class="acts"><button data-e="${esc(i.id)}">Edit</button></div></div>`).join('')||'<p class="empty">No items</p>';
+}
+$('#iq').addEventListener('input',renderItems);
+$('#addItem').onclick=()=>editItem(null);
+$('#itemList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.e)editItem(b.dataset.e)});
+function editItem(id){
+  const i=id?byId(id):{n:'',cat:'Tobacco',code:'',rp:'',wp:'',pack:1,bp:0};
+  const cats=[...new Set(['Tobacco','Cigarettes','Chips','Namkeen','Other',...S.items.map(x=>x.cat)])];
+  openM(`<h3>${id?'Edit item':'New item'}</h3>
+  <div><label for="fN">Item name</label><input id="fN" value="${esc(i.n)}"></div>
+  <div class="grid2"><div><label for="fC">Category</label><input id="fC" list="catList" value="${esc(i.cat)}"><datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div><label for="fCode">Barcode / short code</label><input id="fCode" value="${esc(i.code)}"></div>
+  <div><label for="fRp">Retail price per pc ₹</label><input id="fRp" inputmode="decimal" value="${i.rp}"></div><div><label for="fWp">Wholesale price per pc ₹</label><input id="fWp" inputmode="decimal" value="${i.wp}"></div>
+  <div><label for="fPack">Pcs per box / carton</label><input id="fPack" inputmode="numeric" value="${i.pack}"></div><div><label for="fBp">Wholesale box price ₹ (optional)</label><input id="fBp" inputmode="decimal" value="${i.bp||''}" placeholder="auto"></div></div>
+  <div class="row">${id?'<button class="d" id="fDel">Delete</button>':''}<button data-close>Cancel</button><button class="p" id="fSave" style="flex:1">Save</button></div>`);
+  $('#fSave').onclick=()=>{const n=$('#fN').value.trim();if(!n){toast('Enter item name');return}
+    const o={n,cat:$('#fC').value.trim()||'Other',code:$('#fCode').value.trim(),rp:num($('#fRp').value),wp:num($('#fWp').value)||num($('#fRp').value),pack:Math.max(1,Math.round(num($('#fPack').value))),bp:num($('#fBp').value)};
+    if(o.code&&S.items.some(x=>x.code===o.code&&x.id!==id)){toast('Another item already uses that code');return}
+    if(id)Object.assign(byId(id),o);else S.items.push({id:uid(),...o});save();closeM();renderItems();toast('Item saved')};
+  if(id)$('#fDel').onclick=()=>ask('Delete '+i.n+'? Old bills keep their record.','Delete',()=>{S.items=S.items.filter(x=>x.id!==id);save();renderItems()});
+}
+
+/* ---------- khata ---------- */
+function renderKhata(){
+  const q=$('#kq').value.trim().toLowerCase();
+  const due=S.custs.filter(c=>c.bal>0);
+  $('#kTotal').textContent=inr(due.reduce((a,c)=>a+c.bal,0));$('#kCount').textContent=due.length;
+  const list=S.custs.filter(c=>!q||c.n.toLowerCase().includes(q)||String(c.ph).includes(q)).sort((a,b)=>b.bal-a.bal||a.n.localeCompare(b.n));
+  $('#custList').innerHTML=list.map(c=>`<div class="card"><div><h3>${esc(c.n)}</h3><div class="mut">${c.ph?esc(c.ph)+' · ':''}${c.bal>0?'<span class="low">Due '+inr(c.bal)+'</span>':'No dues'}</div></div><div class="acts"><button data-h="${esc(c.id)}">History</button><button class="p" data-r="${esc(c.id)}">Receive</button></div></div>`).join('')||'<p class="empty">No customers yet</p>';
+}
+$('#kq').addEventListener('input',renderKhata);
+$('#addCust').onclick=()=>{openM(`<h3>New customer</h3><div><label for="nN">Name / shop name</label><input id="nN"></div><div><label for="nP">Phone</label><input id="nP" inputmode="tel"></div><div><label for="nB">Old balance due ₹ (if any)</label><input id="nB" inputmode="decimal" placeholder="0"></div><div class="row"><button data-close>Cancel</button><button class="p" id="nOk" style="flex:1">Save</button></div>`);
+  $('#nOk').onclick=()=>{const n=$('#nN').value.trim();if(!n){toast('Enter a name');return}const c={id:uid(),n,ph:$('#nP').value.trim(),bal:r2(num($('#nB').value))};S.custs.push(c);if(c.bal)S.ledger.push({id:uid(),cid:c.id,t:Date.now(),type:'bill',amt:c.bal,note:'Opening balance'});save();closeM();renderKhata()}};
+$('#custList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r)receive(b.dataset.r);if(b.dataset.h)history(b.dataset.h)});
+function receive(id){const c=cust(id);let m='Cash';openM(`<h3>Receive payment</h3><p><b>${esc(c.n)}</b><br><span class="mut">Due: ${inr(c.bal)}</span></p><div><label for="rA">Amount ₹</label><input id="rA" inputmode="decimal" value="${c.bal>0?c.bal:''}"></div><div class="seg" id="rM"><button class="on" data-p="Cash">Cash</button><button data-p="UPI">UPI</button></div><div><label for="rN">Note</label><input id="rN" placeholder="optional"></div><div class="row"><button data-close>Cancel</button><button class="p" id="rOk" style="flex:1">Save payment</button></div>`);
+  onSeg('rM',p=>{m=p});
+  $('#rOk').onclick=()=>{const a=r2(num($('#rA').value));if(a<=0){toast('Enter amount');return}c.bal=r2(c.bal-a);S.ledger.push({id:uid(),cid:id,t:Date.now(),type:'pay',amt:a,mode:m,note:$('#rN').value.trim()});save();closeM();renderKhata();toast(inr(a)+' received from '+c.n)}}
+function history(id){const c=cust(id);const L=S.ledger.filter(x=>x.cid===id).sort((a,b)=>b.t-a.t);
+  openM(`<h3>${esc(c.n)}</h3><p class="mut">Balance due: <b class="${c.bal>0?'low':''}">${inr(c.bal)}</b></p><div class="cards">${L.map(x=>`<div class="card"><div><b>${x.type==='pay'?'Paid ('+esc(x.mode||'Cash')+')':esc(x.note||'Udhaar')}</b><div class="mut">${dfmt(x.t)}${x.type==='pay'&&x.note?' · '+esc(x.note):''}</div></div><b class="${x.type==='pay'?'':'low'}">${x.type==='pay'?'−':'+'}${inr(x.amt)}</b></div>`).join('')||'<p class="empty">No entries yet</p>'}</div>${c.bal>0?`<div><label>Send udhaar reminder${c.ph?'':' (add a phone number for a direct link)'}</label><div class="share" id="hShare"></div></div>`:''}<div class="row"><button class="d" id="hDel">Delete customer</button><button data-close style="flex:1">Close</button></div>`);
+  if(c.bal>0)shareLinks($('#hShare'),fill(S.shop.waRemind,{name:c.n,due:m2(c.bal),shop:S.shop.name,upi:S.shop.upi||'cash'}),c.ph);
+  $('#hDel').onclick=()=>{if(c.bal>0){toast('Clear the balance before deleting');return}ask('Delete '+c.n+'?','Delete',()=>{S.custs=S.custs.filter(x=>x.id!==id);save();renderKhata()})}}
+
+/* ---------- traders (suppliers) ---------- */
+const trader=id=>S.traders.find(x=>x.id===id);
+const MODES=['Cash','UPI','Bank','Cheque'];
+function renderTraders(){
+  const q=$('#tq').value.trim().toLowerCase(),today=dkey(Date.now());
+  $('#tTotal').textContent=inr(S.traders.reduce((a,x)=>a+Math.max(0,x.bal),0));
+  $('#tToday').textContent=inr(S.tledger.filter(x=>x.type==='pay'&&dkey(x.t)===today).reduce((a,x)=>a+x.amt,0));
+  const list=S.traders.filter(x=>!q||x.n.toLowerCase().includes(q)||String(x.ph).includes(q)).sort((a,b)=>b.bal-a.bal||a.n.localeCompare(b.n));
+  $('#trList').innerHTML=list.map(x=>`<div class="card"><div><h3>${esc(x.n)}</h3><div class="mut">${x.ph?esc(x.ph)+' · ':''}${x.bal>0?'<span class="low">You owe '+inr(x.bal)+'</span>':x.bal<0?'Advance paid '+inr(-x.bal):'Settled'}</div></div><div class="acts"><button data-th="${esc(x.id)}">History</button><button data-tb="${esc(x.id)}">+ Purchase</button><button class="p" data-tp="${esc(x.id)}">Pay</button></div></div>`).join('')||'<p class="empty">No traders yet. Add the distributors you buy from.</p>';
+}
+$('#tq').addEventListener('input',renderTraders);
+$('#addTr').onclick=()=>editTrader(null);
+$('#trList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tp)payTrader(b.dataset.tp);if(b.dataset.tb)buyTrader(b.dataset.tb);if(b.dataset.th)traderHistory(b.dataset.th)});
+function editTrader(id){
+  const x=id?trader(id):{n:'',ph:'',upi:'',bal:0};
+  openM(`<h3>${id?'Edit trader':'New trader'}</h3>
+  <div><label for="trN">Trader / distributor name</label><input id="trN" value="${esc(x.n)}"></div>
+  <div class="grid2"><div><label for="trP">Phone</label><input id="trP" inputmode="tel" value="${esc(x.ph)}"></div><div><label for="trU">Trader's UPI ID (optional)</label><input id="trU" autocapitalize="none" value="${esc(x.upi)}" placeholder="name@okhdfcbank"></div></div>
+  ${id?'':'<div><label for="trB">Amount you already owe ₹</label><input id="trB" inputmode="decimal" placeholder="0"></div>'}
+  <div class="row"><button data-close>Cancel</button><button class="p" id="trOk" style="flex:1">Save</button></div>`);
+  $('#trOk').onclick=()=>{const n=$('#trN').value.trim();if(!n){toast('Enter a name');return}const u=$('#trU').value.trim();if(u&&!validUpi(u)){toast('That UPI ID does not look right');return}
+    if(id)Object.assign(x,{n,ph:$('#trP').value.trim(),upi:u});
+    else{const t={id:uid(),n,ph:$('#trP').value.trim(),upi:u,bal:r2(num($('#trB').value))};S.traders.push(t);if(t.bal)S.tledger.push({id:uid(),tid:t.id,t:Date.now(),type:'buy',amt:t.bal,note:'Opening balance'})}
+    save();closeM();renderTraders()};
+}
+function buyTrader(id){const x=trader(id);
+  openM(`<h3>Purchase on credit</h3><p><b>${esc(x.n)}</b><br><span class="mut">You owe now: ${inr(x.bal)}</span></p>
+  <div class="grid2"><div><label for="bA">Bill amount ₹</label><input id="bA" inputmode="decimal"></div><div><label for="bR">Trader's bill no. (optional)</label><input id="bR"></div></div>
+  <div><label for="bN">Note</label><input id="bN" placeholder="e.g. 10 box Vimal, 5 carton Gold Flake"></div>
+  <div class="row"><button data-close>Cancel</button><button class="p" id="bOk" style="flex:1">Add to amount owed</button></div>`);
+  $('#bOk').onclick=()=>{const a=r2(num($('#bA').value));if(a<=0){toast('Enter the bill amount');return}x.bal=r2(x.bal+a);S.tledger.push({id:uid(),tid:id,t:Date.now(),type:'buy',amt:a,ref:$('#bR').value.trim(),note:$('#bN').value.trim()});save();closeM();renderTraders();toast(inr(a)+' added. You owe '+x.n+' '+inr(x.bal))};
+}
+function payTrader(id){const x=trader(id);let m='Cash';
+  openM(`<h3>Pay trader</h3><p><b>${esc(x.n)}</b><br><span class="mut">You owe: ${inr(x.bal)}</span></p>
+  <div><label for="pA">Amount paid ₹</label><input id="pA" inputmode="decimal" value="${x.bal>0?x.bal:''}"></div>
+  <div class="seg" id="pM">${MODES.map((k,i)=>`<button data-p="${k}" class="${i?'':'on'}">${k}</button>`).join('')}</div>
+  <div id="pUpi"></div>
+  <div class="grid2"><div><label for="pR">Reference / cheque / UTR no.</label><input id="pR" placeholder="optional"></div><div><label for="pN">Note</label><input id="pN" placeholder="optional"></div></div>
+  <div class="row"><button data-close>Cancel</button><button class="p" id="pOk" style="flex:1">Save payment</button></div>`);
+  const upiBox=()=>{const a=r2(num($('#pA').value)),el=$('#pUpi');if(m!=='UPI'){el.innerHTML='';return}
+    if(!validUpi(x.upi)){el.innerHTML='<p class="mut" style="margin:0">Pay from your GPay, then save here. Add the trader\'s UPI ID (Edit in History) to open GPay with the amount filled in.</p>';return}
+    const link='upi://pay?pa='+x.upi.trim()+'&pn='+encodeURIComponent(x.n)+'&cu=INR'+(a>0?'&am='+a.toFixed(2):'')+'&tn='+encodeURIComponent('Payment from '+(S.shop.name||'shop'));
+    el.innerHTML=`<div class="share"><a class="btn wa" href="${esc(link)}">Open GPay / UPI app to pay ${inr(a)}</a><span class="mut">to ${esc(x.upi)}</span></div><p class="mut" style="margin:4px 0 0">Works on the shop phone. Save here once GPay shows the payment went through.</p>`};
+  onSeg('pM',k=>{m=k;upiBox()});$('#pA').oninput=upiBox;
+  $('#pOk').onclick=()=>{const a=r2(num($('#pA').value));if(a<=0){toast('Enter the amount');return}
+    const e={id:uid(),tid:id,t:Date.now(),type:'pay',amt:a,mode:m,ref:$('#pR').value.trim(),note:$('#pN').value.trim()};x.bal=r2(x.bal-a);S.tledger.push(e);save();renderTraders();
+    const msg=`Payment from ${S.shop.name||'our shop'}: ${m2(a)} paid by ${m}${e.ref?' (ref '+e.ref+')':''} on ${dfmt(e.t)}. Balance now: ${m2(Math.max(0,x.bal))}.`;
+    openM(`<h3>${inr(a)} paid to ${esc(x.n)}</h3><p class="mut">${x.bal>0?'Still owed: '+inr(x.bal):'Account settled'}</p><div><label>Send payment note to trader</label><div class="share" id="pShare"></div></div><div class="row"><button class="p" data-close style="flex:1">Done</button></div>`);
+    shareLinks($('#pShare'),msg,x.ph)};
+}
+function traderHistory(id){const x=trader(id);const L=S.tledger.filter(e=>e.tid===id).sort((a,b)=>b.t-a.t);
+  openM(`<h3>${esc(x.n)}</h3><p class="mut">${x.bal>0?'You owe: <b class="low">'+inr(x.bal)+'</b>':x.bal<0?'Advance paid: '+inr(-x.bal):'Settled'}${x.upi?' · UPI '+esc(x.upi):''}</p>
+  <div class="cards">${L.map(e=>`<div class="card"><div><b>${e.type==='pay'?'Paid ('+esc(e.mode)+')':'Purchase'+(e.ref?' · bill '+esc(e.ref):'')}</b><div class="mut">${dfmt(e.t)}${e.type==='pay'&&e.ref?' · ref '+esc(e.ref):''}${e.note?' · '+esc(e.note):''}</div></div><b class="${e.type==='pay'?'':'low'}">${e.type==='pay'?'−':'+'}${inr(e.amt)}</b></div>`).join('')||'<p class="empty">No entries yet</p>'}</div>
+  <div class="row"><button class="d" id="trDel">Delete</button><button id="trEd">Edit</button><button data-close style="flex:1">Close</button></div>`,true);
+  $('#trEd').onclick=()=>editTrader(id);
+  $('#trDel').onclick=()=>{if(x.bal>0){toast('Pay off the balance before deleting');return}ask('Delete '+x.n+' and their history?','Delete',()=>{S.traders=S.traders.filter(t=>t.id!==id);S.tledger=S.tledger.filter(e=>e.tid!==id);save();renderTraders()})};
+}
+
+/* ---------- sales & day report ---------- */
+$('#sDate').value=dkey(Date.now());
+$('#sDate').addEventListener('change',renderSales);
+function dayData(d){
+  const B=S.bills.filter(b=>dkey(b.t)===d).sort((a,b)=>a.t-b.t),P=S.ledger.filter(x=>x.type==='pay'&&dkey(x.t)===d);
+  const s=f=>r2(B.reduce((a,b)=>a+f(b),0));
+  const o={d,B,total:s(b=>b.total),n:B.length,rs:s(b=>b.mode==='W'?0:b.total),ws:s(b=>b.mode==='W'?b.total:0),disc:s(b=>b.disc),cs:s(b=>b.pay==='Cash'?b.paid:0),us:s(b=>b.pay==='UPI'?b.paid:0),ug:s(b=>b.due),
+    kc:r2(P.filter(x=>(x.mode||'Cash')==='Cash').reduce((a,x)=>a+x.amt,0)),ku:r2(P.filter(x=>x.mode==='UPI').reduce((a,x)=>a+x.amt,0)),open:num(S.open[d])};
+  const TP=S.tledger.filter(x=>x.type==='pay'&&dkey(x.t)===d).sort((a,b)=>a.t-b.t);
+  o.TP=TP;o.tp=r2(TP.reduce((a,x)=>a+x.amt,0));o.tpc=r2(TP.filter(x=>x.mode==='Cash').reduce((a,x)=>a+x.amt,0));
+  o.drawer=r2(o.open+o.cs+o.kc-o.tpc);o.upi=r2(o.us+o.ku);o.avg=o.n?r2(o.total/o.n):0;
+  const items={},cats={};
+  B.forEach(b=>b.lines.forEach(l=>{const it=byId(l.id),k=l.id||l.n,x=items[k]||(items[k]={n:l.n,p:0,amt:0,pack:it?.pack||l.pack||1});x.p+=pcs(l);x.amt+=l.q*l.r;const c=it?.cat||'Other';cats[c]=(cats[c]||0)+l.q*l.r}));
+  o.items=Object.values(items).sort((a,b)=>b.amt-a.amt);o.cats=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+  return o;
+}
+function renderSales(){
+  const o=dayData($('#sDate').value||dkey(Date.now()));
+  const st=[['Total sales',o.total,'big'],['Bills',o.n,'n'],['Cash in drawer',o.drawer],['UPI received',o.upi],['Udhaar given',o.ug],['Khata collected',o.kc+o.ku],['Paid to traders',o.tp],['Wholesale sales',o.ws],['Discount given',o.disc]];
+  $('#sStats').innerHTML=st.map(([l,v,k])=>`<div class="stat ${k==='big'?'big':''}"><span class="mut">${l}</span><b>${k==='n'?v:inr(v)}</b></div>`).join('');
+  $('#billList').innerHTML=o.B.slice().reverse().map(b=>`<div class="card"><div><h3>Bill #${b.no} · ${inr(b.total)}</h3><div class="mut">${tfmt(b.t)} · ${b.mode==='W'?'Wholesale':'Retail'} · ${esc(b.pay)}${b.cname?' · '+esc(b.cname):''}${b.due?' · <span class="low">due '+inr(b.due)+'</span>':''}</div></div><div class="acts"><button data-b="${b.no}">View / send</button></div></div>`).join('')||'<p class="empty">No bills on this day</p>';
+}
+$('#billList').addEventListener('click',e=>{const b=e.target.closest('button[data-b]');if(!b)return;const bill=S.bills.find(x=>x.no===+b.dataset.b);if(bill)billPanel(bill,'Bill #'+bill.no)});
+$('#eod').onclick=()=>{
+  const d=$('#sDate').value||dkey(Date.now());let lang=S.shop.lang||'en';
+  openM(`<h3>End of day report</h3><p class="mut" style="margin:0">${new Date(d+'T12:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>
+  ${langSeg('eLang',lang)}
+  <div><label for="eOpen">Opening cash in drawer this morning ₹</label><input id="eOpen" inputmode="decimal" value="${S.open[d]??''}" placeholder="0"></div>
+  <div id="ePrev"></div>
+  <div><label>Send report</label><div class="share" id="eShare"></div></div>
+  <div class="row"><button data-close>Close</button><button id="eCopy">Copy text</button><button class="p" id="ePrint" style="flex:1">Print report</button></div>`,true);
+  const draw=()=>{const R=reportRows(dayData(d),lang);$('#ePrev').innerHTML=rowsHTML(R);shareLinks($('#eShare'),rowsShare(R),S.shop.owner);return R};
+  onSeg('eLang',l=>{lang=l;draw()});
+  $('#eOpen').oninput=()=>{const v=$('#eOpen').value.trim();if(v==='')delete S.open[d];else S.open[d]=num(v);save();draw()};
+  $('#ePrint').onclick=()=>printRows(draw());
+  if(S.shop.odOn){const k=document.createElement('button');k.textContent='Save to OneDrive';k.onclick=async()=>{k.disabled=true;try{await odPut(`${odRoot()}/${d}/Day-end report ${d}.pdf`,await pdfFromRows(reportRows(dayData(d),lang)));toast('Report saved to OneDrive')}catch(e){toast(e.message)}k.disabled=false};$('#ePrint').before(k)}
+  $('#eCopy').onclick=async()=>{try{await navigator.clipboard.writeText(rowsShare(draw()));toast('Report copied')}catch(e){toast('Copy is blocked here')}};
+  draw();
+};
+
+/* ---------- receipt rows (shared by screen, printer, WhatsApp) ---------- */
+function head(R){const sh=S.shop;R.push({t:sh.name||'Shop',c:1,b:1,big:1});if(sh.addr)R.push({t:sh.addr,c:1});if(sh.phone)R.push({t:'Ph: '+sh.phone,c:1});if(sh.wa)R.push({t:'WhatsApp: '+sh.wa,c:1});if(sh.gst)R.push({t:'GSTIN: '+sh.gst,c:1})}
+function billRows(b,lang){
+  lang=lang||b.lang||'en';const t=T[lang],R=[];head(R);
+  R.push({hr:1},{l:t.bill+' #'+b.no,r:dfmt(b.t)},{t:b.mode==='W'?t.wholesale:t.retail,b:1});
+  if(b.cname)R.push({l:t.customer,r:b.cname});
+  if(b.cph)R.push({l:t.phone,r:b.cph});
+  R.push({hr:1});
+  b.lines.forEach(l=>R.push({t:l.n},{l:r2(l.q)+' '+t[l.u]+' × '+m2(l.r),r:m2(l.q*l.r),ind:1,eq:1}));
+  R.push({hr:1},{l:t.subtotal+' ('+b.lines.length+' '+t.items+')',r:m2(b.sub)});
+  if(b.disc)R.push({l:t.discount,r:'-'+m2(b.disc)});
+  R.push({l:t.total,r:m2(b.total),b:1,big:1},{l:t.paid+' ('+t[b.pay]+')',r:m2(b.paid)});
+  if(b.change)R.push({l:t.change,r:m2(b.change)});
+  if(b.due)R.push({l:t.khata,r:m2(b.due)});
+  if(b.cid&&(b.prev||b.due))R.push({l:t.prev,r:m2(b.prev)},{l:t.due,r:m2(b.newbal),b:1});
+  const pm=S.shop.upiPrint,owe=b.cid?b.newbal:b.due;
+  if(validUpi(S.shop.upi)&&(pm==='always'||(pm==='due'&&owe>0))){R.push({hr:1},{qr:upiLink(owe>0?owe:0,'Bill #'+b.no),cap:t.scan+(owe>0?' · '+m2(owe):'')},{l:t.upiId,r:S.shop.upi})}
+  R.push({hr:1},{t:lang==='en'?(S.shop.foot||t.thanks):t.thanks,c:1});
+  return R;
+}
+function reportRows(o,lang){
+  const t=T[lang||'en'],R=[];head(R);
+  R.push({hr:1},{t:t.report,c:1,b:1,big:1},{t:new Date(o.d+'T12:00').toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'}),c:1},{hr:1});
+  R.push({l:t.sales,r:m2(o.total),b:1,big:1},{l:t.nb,r:String(o.n)},{l:t.avg,r:m2(o.avg)},{l:t.rs,r:m2(o.rs)},{l:t.ws,r:m2(o.ws)},{l:t.disc,r:m2(o.disc)});
+  R.push({hr:1},{t:t.pays,b:1},{l:t.cs,r:m2(o.cs)},{l:t.us,r:m2(o.us)},{l:t.kc,r:m2(o.kc)},{l:t.ku,r:m2(o.ku)},{l:t.ug,r:m2(o.ug)});
+  R.push({hr:1},{t:t.tp,b:1});
+  if(o.TP.length)o.TP.forEach(x=>{const tr=trader(x.tid);R.push({l:(tr?tr.n:'?')+' ('+t[x.mode]+')',r:m2(x.amt)})});else R.push({t:t.none});
+  R.push({l:t.tp,r:m2(o.tp),b:1});
+  R.push({hr:1},{l:t.oc,r:m2(o.open)},{l:t.tpc,r:m2(-o.tpc)},{l:t.drawer,r:m2(o.drawer),b:1,big:1},{l:t.upiT,r:m2(o.upi),b:1});
+  R.push({hr:1},{t:t.sold,b:1});
+  if(o.items.length)o.items.forEach(x=>R.push({t:x.n},{l:qtyTxt(x.p,x.pack,t),r:m2(x.amt),ind:1,eq:1}));else R.push({t:t.none});
+  R.push({hr:1},{t:t.cat,b:1});
+  if(o.cats.length)o.cats.forEach(([c,a])=>R.push({l:c,r:m2(a)}));else R.push({t:t.none});
+  const dues=S.custs.filter(c=>c.bal>0).sort((a,b)=>b.bal-a.bal);
+  R.push({hr:1},{t:t.dues,b:1});
+  dues.forEach(c=>R.push({l:c.n,r:m2(c.bal)}));
+  R.push({l:t.out,r:m2(dues.reduce((a,c)=>a+c.bal,0)),b:1});
+  R.push({l:t.owe,r:m2(S.traders.reduce((a,x)=>a+Math.max(0,x.bal),0)),b:1});
+  R.push({hr:1},{t:t.list,b:1});
+  if(o.B.length)o.B.forEach(b=>R.push({l:'#'+b.no+' '+tfmt(b.t)+' '+t[b.pay]+(b.cname?' '+b.cname:''),r:m2(b.total)}));else R.push({t:t.none});
+  R.push({hr:1},{t:t.printed+': '+dfmt(Date.now()),c:1});
+  return R;
+}
+function rowsHTML(R){return `<div class="rc w${S.shop.w||32}">`+R.map(r=>r.hr?'<hr>':r.qr?`<div class="c">${qrImg(r.qr,140)}<div>${esc(r.cap)}</div></div>`:r.t!=null?`<div class="${r.c?'c':''} ${r.b?'b':''} ${r.big?'g':''}">${esc(r.t)}</div>`:`<div class="lr ${r.b?'b':''} ${r.big?'g':''} ${r.ind?'i':''}"><span>${esc(r.l)}</span><span>${esc(r.r)}</span></div>`).join('')+'</div>'}
+function rowsShare(R){return R.filter(r=>!r.qr).map(r=>{if(r.hr)return '------------------------';const s=r.t!=null?r.t:(r.ind?'   ':'')+r.l+(r.eq?' = ':': ')+r.r;return r.b?'*'+s.trim()+'*':s}).join('\n')}
+
+/* text mode for English (fast) */
+const asc=s=>String(s).replace(/₹/g,'Rs.').replace(/×/g,'x');
+function textLines(R){
+  const W=+S.shop.w||32,out=[];
+  const wrap=(s,w)=>{const o=[];let c='';for(const x of String(s).split(/\s+/).filter(Boolean)){const tr=c?c+' '+x:x;if(tr.length>w&&c){o.push(c);c=x.slice(0,w)}else c=tr.slice(0,Math.max(w,1))}if(c)o.push(c);return o.length?o:['']};
+  for(const r of R){
+    if(r.hr){out.push({s:'-'.repeat(W)});continue}
+    if(r.qr){out.push({s:'\u0000'});continue}
+    if(r.t!=null){wrap(asc(r.t),W).forEach(s=>out.push({s,c:r.c,b:r.b}));continue}
+    const ind=r.ind?'  ':'',l=asc(r.l),rr=asc(r.r);
+    if(ind.length+l.length+rr.length+1<=W)out.push({s:ind+l+' '.repeat(W-ind.length-l.length-rr.length)+rr,b:r.b});
+    else{wrap(l,W-ind.length).forEach(s=>out.push({s:ind+s,b:r.b}));out.push({s:rr.padStart(W),b:r.b})}
+  }
+  return out;
+}
+const isAscii=L=>L.every(x=>/^[\x20-\x7e]*$/.test(x.s));
+function escText(L){
+  const o=[0x1b,0x40];
+  for(const x of L){o.push(0x1b,0x61,x.c?1:0,0x1b,0x45,x.b?1:0);for(const ch of x.s)o.push(ch.charCodeAt(0));o.push(0x0a)}
+  o.push(0x1b,0x45,0,0x1b,0x61,0,0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);
+  return new Uint8Array(o);
+}
+/* image mode for Hindi / Gujarati (any script) */
+async function drawRows(R){
+  const W=+S.shop.w===48?576:384,fs=W>400?24:21,pad=4;
+  try{await Promise.all([400,700].flatMap(w=>['Noto Sans','Noto Sans Devanagari','Noto Sans Gujarati'].map(f=>document.fonts.load(`${w} ${fs}px "${f}"`,'Aअઅ₹'))))}catch(e){}
+  const H=Math.min(32000,R.length*fs*3+200+(R.some(r=>r.qr)?W:0)),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.textBaseline='top';
+  const wrapPx=(s,max)=>{const o=[];let c='';for(const w of String(s).split(/\s+/).filter(Boolean)){const tr=c?c+' '+w:w;if(x.measureText(tr).width>max&&c){o.push(c);c=w}else c=tr}if(c)o.push(c);return o.length?o:['']};
+  let y=pad;
+  for(const r of R){
+    if(r.hr){for(let i=0;i<W;i+=12)x.fillRect(i,y+Math.round(fs*.45),7,2);y+=Math.round(fs*1.05);continue}
+    if(r.qr){const q=qrCanvas(r.qr,Math.round(W*.6));x.imageSmoothingEnabled=false;x.drawImage(q,Math.round((W-q.width)/2),y);y+=q.width+4;x.font=`400 ${fs}px ${FONT}`;x.textAlign='center';for(const s of wrapPx(r.cap,W-2*pad)){x.fillText(s,W/2,y);y+=Math.round(fs*1.4)}x.textAlign='left';continue}
+    const sz=r.big?Math.round(fs*1.3):fs,lh=Math.round(sz*1.4);x.font=`${r.b?700:400} ${sz}px ${FONT}`;
+    if(r.t!=null){for(const s of wrapPx(r.t,W-2*pad)){x.textAlign=r.c?'center':'left';x.fillText(s,r.c?W/2:pad,y);y+=lh}x.textAlign='left';continue}
+    const ix=pad+(r.ind?16:0),rw=x.measureText(r.r).width,ls=wrapPx(r.l,W-ix-pad-rw-12);
+    ls.forEach((s,i)=>{x.textAlign='left';x.fillText(s,ix,y);if(i===ls.length-1){x.textAlign='right';x.fillText(r.r,W-pad,y);x.textAlign='left'}y+=lh});
+  }
+  const h=Math.min(H,Math.ceil(y+pad)),out=document.createElement('canvas');out.width=W;out.height=h;out.getContext('2d').drawImage(cv,0,0);return out;
+}
+function raster(cv){
+  const w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data,bw=w/8,o=[0x1b,0x40];
+  for(let y0=0;y0<h;y0+=128){const bh=Math.min(128,h-y0);o.push(0x1d,0x76,0x30,0,bw&255,bw>>8,bh&255,bh>>8);
+    for(let y=y0;y<y0+bh;y++)for(let bx=0;bx<bw;bx++){let v=0;for(let b=0;b<8;b++){const i=(y*w+bx*8+b)*4;if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<150)v|=128>>b}o.push(v)}}
+  o.push(0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);
+  return new Uint8Array(o);
+}
+
+/* ---------- PDF (receipt image inside a one-page PDF) ---------- */
+async function pdfFromRows(R){
+  const cv=await drawRows(R),jb=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92)),img=new Uint8Array(await jb.arrayBuffer());
+  const wPt=(+S.shop.w===48?80:58)*72/25.4,hPt=wPt*cv.height/cv.width,enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const obj=(n,body)=>{offs[n]=len;add(n+' 0 obj\n');[].concat(body).forEach(add);add('\nendobj\n')};
+  add('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt.toFixed(2)} ${hPt.toFixed(2)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4,[`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`,img,'\nendstream']);
+  const cs=`q ${wPt.toFixed(2)} 0 0 ${hPt.toFixed(2)} 0 0 cm /Im0 Do Q`;
+  obj(5,`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+  const x=len;add('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(n=>String(offs[n]).padStart(10,'0')+' 00000 n \n').join(''));
+  add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+
+/* ---------- OneDrive ---------- */
+const OD_SCOPES=['Files.ReadWrite','User.Read'];
+let msalApp=null,odAcct=null,odBusy=false;
+const isPopup=!!window.opener&&/[#&?](code|error)=/.test(location.hash+location.search);
+function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('Could not load Microsoft sign-in. Check the internet.'));document.head.appendChild(e)})}
+async function odInit(){
+  if(msalApp)return msalApp;
+  if(inClaude)throw new Error('OneDrive works only from the online copy of the app, not inside Claude');
+  if(location.protocol!=='https:'&&location.hostname!=='localhost')throw new Error('OneDrive needs the app opened from its https web address (see setup steps)');
+  const cid=String(S.shop.odCid||'').trim();if(!/^[0-9a-f-]{36}$/i.test(cid))throw new Error('Enter the Application (client) ID first');
+  if(!self.msal)await loadScript('https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js');
+  const a=new msal.PublicClientApplication({auth:{clientId:cid,authority:'https://login.microsoftonline.com/common',redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+  await a.initialize();await a.handleRedirectPromise().catch(()=>null);
+  msalApp=a;odAcct=a.getAllAccounts()[0]||null;return a;
+}
+async function odLogin(){const a=await odInit();const r=await a.loginPopup({scopes:OD_SCOPES,prompt:'select_account'});odAcct=r.account;a.setActiveAccount(odAcct);return odAcct}
+async function odLogout(){if(!msalApp)return;const a=odAcct;odAcct=null;try{await msalApp.clearCache({account:a})}catch(e){}}
+async function odToken(){const a=await odInit();if(!odAcct)throw new Error('Sign in to OneDrive in Settings');try{return (await a.acquireTokenSilent({scopes:OD_SCOPES,account:odAcct})).accessToken}catch(e){throw new Error('OneDrive sign-in expired. Tap Sign in again in Settings.')}}
+const safeName=v=>String(v||'').replace(/[\\/:*?"<>|#%\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().replace(/^[.\s]+|[.\s]+$/g,'').slice(0,80);
+async function odPut(path,blob){
+  const tok=await odToken(),url='https://graph.microsoft.com/v1.0/me/drive/root:/'+path.split('/').map(encodeURIComponent).join('/')+':/content?@microsoft.graph.conflictBehavior=replace';
+  const r=await fetch(url,{method:'PUT',headers:{Authorization:'Bearer '+tok,'Content-Type':blob.type},body:blob});
+  if(!r.ok)throw new Error(r.status===401?'OneDrive sign-in expired. Sign in again.':'OneDrive upload failed ('+r.status+')');
+}
+const odRoot=()=>safeName(S.shop.odFolder)||'POS';
+const billPath=b=>`${odRoot()}/${dkey(b.t)}/${safeName(b.cname)||'Walk-in'} - Bill ${b.no}.pdf`;
+async function odBill(b,quiet){try{await odPut(billPath(b),await pdfFromRows(billRows(b)));b.od=1;save();if(!quiet)toast('Saved to OneDrive: '+billPath(b));return true}catch(e){if(!quiet)toast(e.message);return false}finally{if(tab==='set')odState()}}
+const odPending=()=>S.bills.filter(b=>!b.od&&b.t>=(S.shop.odSince||0));
+async function odSync(manual){
+  if(odBusy||!S.shop.odOn)return;odBusy=true;let ok=0,fail=0;
+  try{for(const b of odPending().slice().reverse()){if(await odBill(b,true))ok++;else{fail++;break}}}finally{odBusy=false}
+  if(manual)toast(fail?'Uploaded '+ok+'. Some bills are still waiting (check sign-in and internet).':ok?'Uploaded '+ok+' bills to OneDrive':'Nothing waiting to upload');
+  if(tab==='set')odState();
+}
+function odState(){const el=$('#odState');if(!el)return;const n=odPending().length;
+  el.innerHTML=!S.shop.odOn?'Off':odAcct?`<b style="color:#128c3e">Connected:</b> ${esc(odAcct.username||odAcct.name||'OneDrive')} · ${n?n+' bill'+(n>1?'s':'')+' waiting':'all bills uploaded'}`:`<span class="low">Not signed in</span>${n?' · '+n+' bills waiting':''}`}
+addEventListener('online',()=>odSync(false));
+
+/* ---------- printer ---------- */
+const BT_SVC=['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb'];
+let bt=null,sp=null;
+async function findChar(dev){const srv=await dev.gatt.connect();for(const s of await srv.getPrimaryServices())for(const c of await s.getCharacteristics())if(c.properties.write||c.properties.writeWithoutResponse)return c;throw new Error('This printer has no writable channel')}
+async function connectBT(){if(!navigator.bluetooth)throw new Error('Bluetooth printing needs Chrome on Android, Windows or Mac, opened from the app file');const dev=bt?.dev||await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:BT_SVC});bt={dev,c:await findChar(dev)};return dev.name||'Bluetooth printer'}
+async function connectUSB(){if(!navigator.serial)throw new Error('USB printing needs Chrome or Edge on a PC, opened from the app file');if(!sp){const p=await navigator.serial.requestPort();await p.open({baudRate:9600});sp=p}return 'USB printer'}
+async function send(bytes){
+  if(S.shop.pm==='bt'){if(!bt||!bt.dev.gatt.connected)await connectBT();for(let i=0;i<bytes.length;i+=100){const ch=bytes.slice(i,i+100);if(bt.c.properties.writeWithoutResponse)await bt.c.writeValueWithoutResponse(ch);else await bt.c.writeValue(ch)}}
+  else{await connectUSB();const w=sp.writable.getWriter();await w.write(bytes);w.releaseLock()}
+}
+async function printRows(R){
+  if(S.shop.pm==='browser'){$('#printArea').innerHTML=rowsHTML(R);if(inClaude){toast('Printing is blocked in the Claude preview. Use the app file in Chrome.');return}try{window.print()}catch(e){toast('Could not open print dialog')}return}
+  try{const L=textLines(R);const bytes=isAscii(L)?escText(L):raster(await drawRows(R));toast('Printing…');await send(bytes);$('#pStatus').textContent='Connected';toast('Sent to printer')}catch(e){toast(e.message||'Printer error')}
+}
+const printBill=b=>printRows(billRows(b));
+
+/* ---------- settings ---------- */
+const sMap={sName:'name',sPhone:'phone',sAddr:'addr',sGst:'gst',sFoot:'foot',sW:'w',sPm:'pm',sLang:'lang',sCc:'cc',sOwner:'owner',sUpi:'upi',sUpiName:'upiName',sUpiShow:'upiShow',sUpiPrint:'upiPrint',sWa:'wa',sWaGreet:'waGreet',sWaRemind:'waRemind',sWaAuto:'waAuto',sOdOn:'odOn',sOdCid:'odCid',sOdFolder:'odFolder'};
+function setExtras(){
+  const ok=validUpi(S.shop.upi);
+  $('#upiState').innerHTML=ok?`<b style="color:#128c3e">UPI connected:</b> payments go to ${esc(S.shop.upi)}`:S.shop.upi?'<span class="low">That does not look like a UPI ID. It should look like name@okaxis</span>':'Not set';
+  $('#upiTest').innerHTML=ok?`<div class="qrbox">${qrImg(upiLink(1,'Test'),160)}<b>Test: scan with another phone</b><span style="font-size:14px">It should show ${esc(S.shop.upiName||S.shop.name)} and ₹1. You don't need to pay.</span></div>`:'';
+  const own=normPh(S.shop.owner);
+  shareLinks($('#waTest'),'Test message from '+(S.shop.name||'Shop POS')+'. WhatsApp is working with the POS.',S.shop.owner);
+  if(!own)$('#waTest').insertAdjacentHTML('beforeend','<span class="mut">Add the owner number to send a test to yourself</span>');
+}
+function renderSet(){for(const[id,k]of Object.entries(sMap)){const e=$('#'+id);if(e.type==='checkbox')e.checked=!!S.shop[k];else e.value=S.shop[k]??''}$('#sandNote').hidden=!inClaude;$('#bkText').value='';setExtras();odState();const u=$('#odUrl');if(u)u.textContent=/^https?:/.test(location.href)&&!inClaude?location.origin+location.pathname:'(your app web address)'}
+for(const[id,k]of Object.entries(sMap))$('#'+id).addEventListener('change',e=>{S.shop[k]=e.target.type==='checkbox'?e.target.checked:k==='w'?+e.target.value:e.target.value.trim();if(k==='odOn'&&S.shop.odOn&&!S.shop.odSince)S.shop.odSince=Date.now();if(k==='odCid')msalApp=null;save();odState();header();setExtras()});
+$('#odIn').onclick=async()=>{try{await odLogin();odState();toast('OneDrive connected');odSync(false)}catch(e){toast(e.errorMessage||e.message||'Sign-in failed')}};
+$('#odOut').onclick=async()=>{await odLogout();odState();toast('Signed out of OneDrive')};
+$('#odSyncBtn').onclick=()=>odSync(true);
+$('#odOld').onclick=()=>ask('Upload all '+S.bills.filter(b=>!b.od).length+' bills on this phone, including old ones, to OneDrive?','Upload all',()=>{S.shop.odSince=1;save();odSync(true)});
+$('#connect').onclick=async()=>{try{const n=S.shop.pm==='bt'?await connectBT():S.shop.pm==='usb'?await connectUSB():null;$('#pStatus').textContent=n?'Connected: '+n:'Browser print needs no connection'}catch(e){toast(e.message||'Could not connect')}};
+$('#testPrint').onclick=()=>printRows(billRows({no:0,t:Date.now(),mode:'R',lang:S.shop.lang||'en',lines:[{n:'Test item',u:'pc',q:2,r:10,pack:1}],sub:20,disc:0,total:20,pay:'Cash',paid:20,change:0,due:0,cid:'',cname:'',cph:''}));
+const backup=()=>JSON.stringify(S);
+$('#bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(backup());toast('Backup copied. Paste it in WhatsApp or email.')}catch(e){$('#bkText').value=backup();$('#bkText').select();toast('Copy the text in the box')}};
+$('#bkDl').onclick=()=>{if(inClaude){toast('Downloads are blocked in the preview. Use Copy backup.');return}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));a.download='pos-backup-'+dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Use Copy backup instead')}};
+$('#bkLoad').onclick=()=>{let d;try{d=JSON.parse($('#bkText').value)}catch(e){}if(!d||!Array.isArray(d.items)){toast('That is not a valid backup');return}ask('Replace everything on this device with the pasted backup?','Restore',()=>{S=d;fix();save();cart=[];toast('Backup restored');show('bill')})};
+$('#reset').onclick=()=>ask('Erase all items, customers, bills and khata from this device?','Erase all',()=>{const shop=S.shop;S={shop,items:[],custs:[],ledger:[],bills:[],no:1,open:{},sample:false,traders:[],tledger:[]};save();cart=[];toast('Erased. Add your items in Items.');show('items')});
+
+/* ---------- keep the open bill across reloads ---------- */
+const start=d=>{if(d&&Array.isArray(d.cart)){cart=d.cart;mode=d.mode==='W'?'W':'R';$$('#modeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.m===mode))}render()};
+if(hot)hot.snapshot(()=>({cart,mode}));
+addEventListener('pagehide',()=>{try{sessionStorage.setItem(K+'.cart',JSON.stringify({cart,mode}))}catch(e){}});
+/* ---------- install as app ---------- */
+let instEv=null;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(!inClaude&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#installBtn').hidden=false;$('#appMsg').textContent='Tap Install to put Shop POS on the home screen. It opens full-screen and works offline.'});
+addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;$('#appMsg').textContent='Installed. Open Shop POS from the home screen from now on.'});
+$('#installBtn').onclick=async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice.catch(()=>null);instEv=null;$('#installBtn').hidden=true};
+if(standalone)$('#appMsg').textContent='You are using the installed app.';
+else if(/iphone|ipad/i.test(navigator.userAgent))$('#appMsg').textContent='On iPhone: open in Safari, tap Share, then Add to Home Screen.';
+if(S.shop.odOn&&!isPopup&&!inClaude)odInit().then(()=>{if(odAcct)odSync(false);if(tab==='set')odState()}).catch(()=>{});
+if(hot?.ready)hot.ready(start);else{let d=null;try{d=JSON.parse(sessionStorage.getItem(K+'.cart')||'null')}catch(e){}start(d||hot?.data||{})}
+}
+</script>
+</body>
+</html>
